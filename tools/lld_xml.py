@@ -14,7 +14,9 @@ FUNCTIONS = [(n, OLD) for n in ("xmlSetGenericErrorFunc", "xmlDocGetRootElement"
                                 "xmlUnlinkNode", "xmlFreeNode", "xmlAddChild", "xmlNewProp", "xmlNewNs", "xmlStrdup", "xmlCopyNamespace", "xmlFreeNs",
                                 "xmlFreeDoc")] + [("xmlReadMemory", NEW)]
 POINTER = ("xmlFree", OLD)                                     # a variable that holds a function's address
-CODE = b"\xf3\x0f\x1e\xfa\x31\xc0\xc3"                         # endbr64; xor eax, eax; ret
+AMD64_CODE = b"\xf3\x0f\x1e\xfa\x31\xc0\xc3"                 # endbr64; xor eax, eax; ret
+ARM64_CODE = b"\xd2\x80\x00\x00\xd6\x5f\x03\xc0"             # mov x0, #0; ret
+CODE = ARM64_CODE if os.uname().machine in ("aarch64", "arm64") else AMD64_CODE
 PAGE = 0x1000
 
 
@@ -68,10 +70,19 @@ def library():
         own = (0x11, 0, 2, place["pointer"], 8) if n == POINTER[0] else (0x12, 0, 1, place["code"], len(CODE))
         table += struct.pack("<IBBHQQ", at[n], *own)
     out[place["symbols"]:place["symbols"] + len(table)] = table
-    out[place["rela"]:place["rela"] + 24] = struct.pack("<QQQ", place["pointer"], 8, place["code"])      # R_X86_64_RELATIVE
+    machine = os.uname().machine
+    arm64 = machine in ("aarch64", "arm64")
+    out[place["rela"]:place["rela"] + 24] = (
+        struct.pack("<QQQ", place["pointer"], (1027 << 32) | 0, place["code"])
+        if arm64 else
+        struct.pack("<QQQ", place["pointer"], 8, place["code"])  # R_X86_64_RELATIVE
+    )
     write, size = place["pointer"], len(out)
     parts = [(1, 5, 0, read, PAGE), (1, 6, write, size - write, PAGE), (2, 6, place["dynamic"], 16 * len(dynamic), 8), (0x6474E551, 6, 0, 0, 16)]
-    head = b"\x7fELF\2\1\1" + b"\0" * 9 + struct.pack("<HHIQQQIHHHHHH", 3, 62, 1, 0, 64, 0, 0, 64, 56, len(parts), 0, 0, 0)
+    head = b"\x7fELF\2\1\1" + b"\0" * 9 + struct.pack(
+        "<HHIQQQIHHHHHH",
+        3, 183 if arm64 else 62, 1, 0, 64, 0, 0, 64, 56, len(parts), 0, 0, 0,
+    )
     for kind, may, where, long, align in parts:
         head += struct.pack("<IIQQQQQQ", kind, may, where, where, where, long, long, align)
     out[:len(head)] = head
