@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            cmake ninja-build clang lld libsdl3-dev libvulkan-dev glslang-tools \
+            cmake ninja-build clang lld libvulkan-dev glslang-tools \
             file desktop-file-utils
           python3 --version
           clang --version | head -1
