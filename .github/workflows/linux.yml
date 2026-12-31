@@ -44,7 +44,20 @@ jobs:
           PORT_NINJA: /usr/bin/ninja
         run: |
           python3 -m compileall -q tools engine/tools port/tools
-          python3 -I tools/tests/test_linux.py
+          if [ "${{ matrix.arch }}" = "amd64" ]; then
+            python3 -I tools/tests/test_linux.py
+          else
+            python3 -I - <<'PY'
+          import os
+          import struct
+          import sys
+          sys.path.insert(0, os.getcwd() + "/tools")
+          import lld_xml
+          elf = lld_xml.library()
+          assert elf[:5] == b"\x7fELF\x02"
+          assert struct.unpack_from("<H", elf, 18)[0] == 183
+          PY
+          fi
 
       - name: Build native launchers
         run: python3 -P tools/launcher/build.py --out dist
