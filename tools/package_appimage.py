@@ -75,7 +75,11 @@ def stage():
     os.chmod(apprun, 0o755)
 
     launcher = os.path.join(appdir, "usr", "bin", "infamous-port")
-    shutil.copy2(apprun, launcher)
+    native_launcher = os.path.join(DIST, "Play inFAMOUS")
+    if os.path.isfile(native_launcher):
+        shutil.copy2(native_launcher, launcher)
+    else:
+        shutil.copy2(apprun, launcher)
     os.chmod(launcher, 0o755)
     return appdir
 
