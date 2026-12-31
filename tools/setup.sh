@@ -21,19 +21,28 @@ what=setup_linux.py
 stop() { code=$1; shift; printf '%s\n' "" "$@" >&2; [ $what = recomplauncher.py ] || code=1; exit "$code"; }
 
 case "${1:-}" in -h | --help) sed -n '2,/^set -u/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//'; exit 0 ;; esac
-[ "$(uname -s) $(uname -m)" = "Linux x86_64" ] || stop 77 "The port needs a 64-bit Linux on an Intel or AMD processor. This is $(uname -s) $(uname -m)."
+[ "$(uname -s)" = "Linux" ] || stop 77 "The port needs Linux. This is $(uname -s) $(uname -m)."
+case "$(uname -m)" in x86_64 | amd64) arch=amd64 ;; aarch64 | arm64) arch=arm64 ;; *) stop 77 "The port needs a 64-bit Linux on amd64 or arm64. This is $(uname -s) $(uname -m)." ;; esac
 [ "$(id -u)" != 0 ] || stop 77 "Start Setup as yourself, not as root: nothing is installed."
-grep -qw sse4_2 /proc/cpuinfo || stop 77 "The processor of this PC is too old for the game: it needs SSE4.2 (Intel from 2009, AMD from 2011 on)."
+if [ "$arch" = amd64 ]; then grep -qw sse4_2 /proc/cpuinfo || stop 77 "The processor of this PC is too old for the game: it needs SSE4.2 (Intel from 2009, AMD from 2011 on)."; fi
 mkdir -p "$cache/downloads" 2>/dev/null && [ -w "$cache" ] || stop 78 "Setup cannot write into $root" "Move the port to a folder of your own, for example ~/Games/inFAMOUS"
 
 # Python by its hash, a build that runs everywhere (github.com/astral-sh/python-build-standalone, 35 MB)
-label="CPython 3.14.10"
-file="cpython-3.14.10+20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
-sha=4d3c16c59ed0802a3d1d34d8bce504b15ceeaff39d62dadecc6a9fa803412aed
-url="https://github.com/astral-sh/python-build-standalone/releases/download/20261026/${file//+/%2B}"
-py="$cache/python/bin/python3"
-right() { [ -f "$1" ] && [ "$(sha256sum "$1" | cut -c1-64)" = "$sha" ]; }
-if [ "$(cat "$cache/python/.ready" 2>/dev/null)" != "$label" ] || ! "$py" -I -c "" 2>/dev/null; then
+if [ "$arch" = arm64 ]; then
+    py="$(command -v python3 2>/dev/null || true)"
+    [ -n "$py" ] || stop 77 "Setup needs Python 3.10 or newer on arm64."
+    "$py" -I - <<'PY' >/dev/null 2>&1 || stop 77 "Setup needs Python 3.10 or newer on arm64."
+import sys
+raise SystemExit(0 if sys.version_info >= (3, 10) else 1)
+PY
+else
+    label="CPython 3.14.10"
+    file="cpython-3.14.10+20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+    sha=4d3c16c59ed0802a3d1d34d8bce504b15ceeaff39d62dadecc6a9fa803412aed
+    url="https://github.com/astral-sh/python-build-standalone/releases/download/20261026/${file//+/%2B}"
+    py="$cache/python/bin/python3"
+    right() { [ -f "$1" ] && [ "$(sha256sum "$1" | cut -c1-64)" = "$sha" ]; }
+    if [ "$(cat "$cache/python/.ready" 2>/dev/null)" != "$label" ] || ! "$py" -I -c "" 2>/dev/null; then
     tgz="$cache/downloads/$file"
     if ! right "$tgz"; then
         if [ $what = recomplauncher.py ]; then echo "progress 0 Getting Python (35 MB)"; else echo "  downloading Python (35 MB)"; fi
@@ -51,6 +60,7 @@ if [ "$(cat "$cache/python/.ready" 2>/dev/null)" != "$label" ] || ! "$py" -I -c 
         stop 78 "Programs cannot be started from this folder: $root" "It may be on a drive that forbids it (mounted with noexec, or a drive of Windows). Move the port to your home folder."
     echo "$label" >"$cache/python/.ready"
     rm -f "$tgz"
+    fi
 fi
 # An update that was cut off has left files of two versions here: the one from before comes back, and this script begins again. (69: the update is at
 # work, and it is the one that calls here)

@@ -18,7 +18,7 @@ import urllib.error
 import urllib.request
 
 REPO = "SamiEnazi/infamous-port"
-ZIP = re.compile(r"inFAMOUS-port-v[\d.]+-Linux-x64\.zip")
+ZIP = re.compile(r"inFAMOUS-port-v[\d.]+-Linux-(?:x64|amd64|arm64)\.zip")
 
 
 def api():
@@ -68,8 +68,15 @@ def newest_release(etag="", timeout=5):
 
 def port_zip(release):
     """The release's zip for Linux as (name, address, size, SHA-256), or None: it is still being put together, or GitHub names no SHA-256 to check it by"""
+    machine = os.uname().machine
+    arch = "arm64" if machine in ("aarch64", "arm64") else "amd64"
+    names = (
+        re.compile(r"inFAMOUS-port-v[\d.]+-Linux-arm64\.zip")
+        if arch == "arm64"
+        else re.compile(r"inFAMOUS-port-v[\d.]+-Linux-(?:x64|amd64)\.zip")
+    )
     for a in release.get("assets") or []:
-        if ZIP.fullmatch(a.get("name") or "") and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", a.get("digest") or "") and a.get("size"):
+        if names.fullmatch(a.get("name") or "") and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", a.get("digest") or "") and a.get("size"):
             return a["name"], a.get("browser_download_url") or "", int(a["size"]), a["digest"][7:].lower()
     return None
 

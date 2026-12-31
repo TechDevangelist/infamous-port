@@ -17,5 +17,9 @@ case "${1:-}" in
     -h | --help) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 0 ;;
 esac
 py="$root/tools-cache/python/bin/python3"
+if [ "$("$(command -v uname)" -m)" = "aarch64" ] || [ "$("$(command -v uname)" -m)" = "arm64" ]; then
+    py="$(command -v python3 2>/dev/null || true)"
+    [ -n "$py" ] || { bash "$root/tools/setup.sh" "$@" || exit; }
+fi
 if [ $# -gt 0 ] || ! "$py" -I "$root/tools/setup_linux.py" --is-built 2>/dev/null; then bash "$root/tools/setup.sh" "$@" || exit; fi
 exec bash "$root/tools/play.sh"

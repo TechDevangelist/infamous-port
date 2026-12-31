@@ -14,9 +14,18 @@ enum { WRITE = 1, ACCESS = 21, EXECVE = 59, EXIT = 60, CHDIR = 80, READLINK = 89
 
 static long call(long n, long a, long b, long c)
 {
+#if defined(__aarch64__) || defined(__arm64__)
+    register long x0 __asm__("x0") = a;
+    register long x1 __asm__("x1") = b;
+    register long x2 __asm__("x2") = c;
+    register long x8 __asm__("x8") = n;
+    __asm__ volatile("svc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x8) : "memory", "cc");
+    return x0;
+#else
     long r;
     __asm__ volatile("syscall" : "=a"(r) : "a"(n), "D"(a), "S"(b), "d"(c) : "rcx", "r11", "memory");
     return r;
+#endif
 }
 
 static long length(const char* s)
@@ -58,5 +67,9 @@ __attribute__((used, noreturn)) void start(long* stack)
 
 __attribute__((naked, noreturn)) void _start(void)
 {
+#if defined(__aarch64__) || defined(__arm64__)
+    __asm__ volatile("mov x0, sp\n\tbl start");
+#else
     __asm__ volatile("xor %ebp, %ebp\n\tmov %rsp, %rdi\n\tand $-16, %rsp\n\tcall start");
+#endif
 }

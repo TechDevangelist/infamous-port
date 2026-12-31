@@ -170,6 +170,7 @@ def table_label(name, *tables):
 
 
 SYSROOT_LABEL = table_label("glibc 2.35, GCC 12", SYSROOT)
+ARM64 = os.uname().machine in ("aarch64", "arm64")
 
 
 def get_sysroot():
@@ -398,11 +399,13 @@ def pycrypto():
 def missing():
     need = []
     for k, p in PARTS.items():
+        if ARM64 and k in ("cmake", "ninja", "llvm"):
+            continue
         if k in port_paths.ENV and port_paths.configured(k):
             continue
         if not ft.is_ready(p, HOLDS.get(k) or port_paths.HOLDS[k]):
             need.append(k)
-    own = not port_paths.configured("llvm")                    # (an LLVM of this PC uses this PC's headers)
+    own = not ARM64 and not port_paths.configured("llvm")                    # (an LLVM of this PC uses this PC's headers)
     if own and not ready(os.path.join(CACHE, "sysroot"), SYSROOT_LABEL, SYSROOT_HOLDS):
         need.append("sysroot")
     if ready(SDL_TO, sdl_label(), ("lib/libSDL3.so.0", "lib/cmake/SDL3")):
@@ -433,7 +436,8 @@ def main():
         get_sysroot()
         say("C and C++ headers: ready")
     llvm = port_paths.get("llvm")
-    if not port_paths.configured("llvm"):
+    portable_llvm = not ARM64 and not port_paths.configured("llvm")
+    if portable_llvm:
         write_cfg(llvm)
         lld_xml.put_beside(llvm)
         tools_start([os.path.join(llvm, "bin", n) for n in ("clang", "ld.lld", "llvm-ar")] + [port_paths.get("cmake"), port_paths.get("ninja")])

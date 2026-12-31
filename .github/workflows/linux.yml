@@ -1,0 +1,87 @@
+name: Linux builds and release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.arch }} AppImage
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build clang lld libsdl3-dev libvulkan-dev glslang-tools \
+            file desktop-file-utils
+          python3 --version
+          clang --version | head -1
+
+      - name: Run portable Linux checks
+        env:
+          PORT_LLVM: /usr
+          PORT_CMAKE: /usr/bin/cmake
+          PORT_NINJA: /usr/bin/ninja
+        run: |
+          python3 -m compileall -q tools engine/tools port/tools
+          python3 -I tools/tests/test_linux.py
+
+      - name: Build native launchers
+        run: python3 -P tools/launcher/build.py --out dist
+
+      - name: Package AppImage and release zip
+        env:
+          ARCH: ${{ matrix.arch }}
+          RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'dev' }}
+        run: python3 tools/package_appimage.py
+
+      - name: Upload ${{ matrix.arch }} artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: infamous-linux-${{ matrix.arch }}
+          path: |
+            dist/*.AppImage
+            dist/*.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          gh release create "$tag" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "inFAMOUS PC Port ${tag}" \
+            --generate-notes
