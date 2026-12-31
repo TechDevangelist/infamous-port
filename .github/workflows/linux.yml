@@ -62,7 +62,7 @@ jobs:
           path: |
             dist/*.AppImage
             dist/*.zip
-            dist/SHA256SUMS
+            dist/SHA256SUMS-*
           if-no-files-found: error
 
   release:

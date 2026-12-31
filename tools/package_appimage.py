@@ -105,13 +105,15 @@ def main():
     os.makedirs(DIST, exist_ok=True)
     appdir = stage()
     os.makedirs(os.path.join(appdir, "usr", "share", "infamous-port"), exist_ok=True)
+    version_text = f"Release v{VERSION} (inFAMOUS-port-v{VERSION}-Linux-{ARCH}.AppImage)\nSamiEnazi/infamous-port\n"
     with open(os.path.join(appdir, "port-version.txt"), "w", encoding="utf-8") as f:
-        f.write(f"Release v{VERSION} (inFAMOUS-port-v{VERSION}-Linux-{ARCH}.AppImage)\n")
-        f.write("SamiEnazi/infamous-port\n")
+        f.write(version_text)
+    with open(os.path.join(appdir, "usr", "share", "infamous-port", "port-version.txt"), "w", encoding="utf-8") as f:
+        f.write(version_text)
 
     appimage = os.path.join(DIST, f"inFAMOUS-port-v{VERSION}-Linux-{ARCH}.AppImage")
     tool = get_appimagetool(appdir)
-    env = dict(os.environ, ARCH=ARCH)
+    env = dict(os.environ, ARCH="aarch64" if ARCH == "arm64" else "x86_64")
     subprocess.run([tool, "--appimage-extract-and-run", appdir, appimage], cwd=ROOT, env=env, check=True)
     os.chmod(appimage, 0o755)
 
